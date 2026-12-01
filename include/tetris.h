@@ -1,0 +1,49 @@
+#ifndef TETRIS_H
+  #define TETRIS_H
+
+  #define BOARD_WIDTH 10
+  #define BOARD_HEIGHT 20
+  #define CELL_WIDTH 2
+  #define PIECE_SIZE 4
+
+typedef enum ENUM_PIECE {
+  PIECE_I = 0, 
+  PIECE_O, 
+  PIECE_T, 
+  PIECE_S,
+  PIECE_Z, 
+  PIECE_J, 
+  PIECE_L, 
+  PIECE_COUNT
+}ENUM_PIECE;
+
+typedef struct STRUCT_PIECE {
+  int iMatrix[PIECE_SIZE][PIECE_SIZE];
+  int iX;
+  int iY;
+  int iColor;
+}STRUCT_PIECE, *PSTRUCT_PIECE;
+
+  typedef enum ENUM_PANEL {
+    PANEL_TITLE = 1,
+    PANEL_BOARD,
+    PANEL_NEXT,
+    PANEL_SCORE,
+    PANEL_CONTROLS
+  }ENUM_PANEL;
+
+  #define TITLE    1
+  #define BOARD    2
+  #define NEXT     3
+  #define SCORE    4
+  #define CONTROLS 5
+
+  int iCreateInterface();
+  int iDrawTextCentered(int iType, const char *pszText);
+  int iInitPiece(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
+
+  void vDrawInterface ();
+  void vDrawCell(int iX, int iY, int iColor);
+  void vDrawPiece(const PSTRUCT_PIECE pstPiece);
+  void vDrawNext(const PSTRUCT_PIECE pstPiece);
+#endif
