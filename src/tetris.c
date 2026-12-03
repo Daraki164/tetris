@@ -2,7 +2,6 @@
 #include <tetris.h>
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
 
 static const int gaiPieces[PIECE_COUNT][PIECE_SIZE][PIECE_SIZE] = {
   {{0,0,0,0},{1,1,1,1},{0,0,0,0},{0,0,0,0}}, /* I */
@@ -19,35 +18,68 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
-void vDrawNext(const PSTRUCT_PIECE pstPiece){
-  int iCol;
+void vRotatePiece(PSTRUCT_PIECE pstPiece){
   int iRow;
-  PSTRUCT_RECT pstNext;
-
-  if((pstNext = pstGetRect(NEXT)) == NULL) return;
+  int iCol;
+  int aiDest[PIECE_SIZE][PIECE_SIZE] = {{0,0,0,0},
+                                        {0,0,0,0},
+                                        {0,0,0,0},
+                                        {0,0,0,0}};
+  
   if(pstPiece == NULL) return;
 
-  vFillArea(
-    pstNext->iX + 1, 
-    pstNext->iY, 
-    pstNext->iWidth, 
-    pstNext->iHeight - 1, 
-    pstPiece->iColor
-  );
+
+  for(iCol = 0; iCol < PIECE_SIZE; iCol++)
+    for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+      aiDest[iCol][PIECE_SIZE - 1 - iRow] = pstPiece->iMatrix[iRow][iCol];
+
+  memcpy(pstPiece->iMatrix, &aiDest, sizeof(pstPiece->iMatrix));
+
+}
+
+void vMovePiece(PSTRUCT_PIECE pstPiece, int iDX, int iDY){
+  if(pstPiece == NULL) return;
+
+  pstPiece->iX += iDX;
+  pstPiece->iY += iDY;
+
+  vDrawPiece(pstPiece);
+}
+
+void vDrawNext(const PSTRUCT_PIECE pstPiece){
+  PSTRUCT_RECT pstNext;
+  int iCol;
+  int iRow;
+  int iX;
+  int iY;
+
+  if(pstPiece == NULL) return;
+  
+  if((pstNext = pstGetRect(NEXT)) == NULL) return;
+
+  if(pstNext->iWidth - 2 < PIECE_SIZE * CELL_WIDTH ||
+     pstNext->iHeight - 2 < PIECE_SIZE + 1) return;
+
+  vFillRect(PANEL_NEXT);
+  if(iDrawLine(PANEL_NEXT, "NEXT", 1)) return;
+
+  iX = pstNext->iX + 1 +
+       (pstNext->iWidth - 2 - PIECE_SIZE * CELL_WIDTH) / 2;
+  iY = pstNext->iY + 2;
 
   for(iRow = 0; iRow < PIECE_SIZE; iRow++)
     for(iCol = 0; iCol < PIECE_SIZE; iCol++)
       if(pstPiece->iMatrix[iRow][iCol])
         vFillArea(
-          pstNext->iX + 1 + iCol,
-          pstNext->iY + iRow,
-          2,
+          iX + iCol * CELL_WIDTH,
+          iY + iRow,
+          CELL_WIDTH,
           1,
           pstPiece->iColor
         );
 }
 
-void vDrawPiece(const PSTRUCT_PIECE pstPiece){
+void vDrawPiece(const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
 
@@ -56,29 +88,35 @@ void vDrawPiece(const PSTRUCT_PIECE pstPiece){
   for(iRow = 0; iRow < PIECE_SIZE; iRow++)
     for(iCol = 0; iCol < PIECE_SIZE; iCol++)
       if(pstPiece->iMatrix[iRow][iCol])
-        vDrawCell(pstPiece->iX + iCol + 1, pstPiece->iY + iRow, pstPiece->iColor);
+        vDrawCell(pstPiece->iX + iCol, pstPiece->iY + iRow, pstPiece->iColor);
+
+    
 }
 
 void vDrawCell(int iX, int iY, int iColor){
   PSTRUCT_RECT pstBoard;
+  int iTerminalX, iTerminalY;
 
-  if(iX < 1 || iY < 1) return;
-  if((pstBoard = pstGetRect(BOARD)) == NULL) return;
+  if(iX < 0 || iX >= BOARD_WIDTH ||
+     iY < 0 || iY >= BOARD_HEIGHT) return;
+  
+  if((pstBoard = pstGetRect(PANEL_BOARD)) == NULL) return;
 
-  int XTerminal = pstBoard->iX + 1 + iX * CELL_WIDTH;
-  int YTerminal = pstBoard->iY + 1 + iY;
+  iTerminalX = pstBoard->iX + 1 + iX * CELL_WIDTH;
+  iTerminalY = pstBoard->iY + 1 + iY;
 
-  vFillArea(XTerminal, YTerminal, 2, 1, iColor);
+  vFillArea(iTerminalX, iTerminalY, CELL_WIDTH, 1, iColor);
 }
 
 int iInitPiece(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY){
   if(pstPiece == NULL) return 1;
-  if(iType < 0 && iType > PIECE_COUNT - 1) return 1;
+  if(iType < 0 || iType > PIECE_COUNT - 1) return 1;
 
-  memcpy(pstPiece->iMatrix, gaiPieces[iType], sizeof(int) * pow(PIECE_SIZE, 2));
+  memcpy(pstPiece->iMatrix, gaiPieces[iType], sizeof(pstPiece->iMatrix));
   pstPiece->iX = iX;
   pstPiece->iY = iY;
   pstPiece->iColor = gaiColors[iType];
+  pstPiece->eType = iType;
 
   return 0;
 }
@@ -102,23 +140,25 @@ void vDrawInterface(){
   if(iDrawLine(CONTROLS, "S: DESCER", 4))return;
   if(iDrawLine(CONTROLS, "P: PAUSAR", 5))return;
   if(iDrawLine(CONTROLS, "Q: SAIR", 6))return;
+
+  vDrawBox(BOARD);
 }
 
 int iCreateInterface(){
 
-  if(iCreateRect(TITLE, 2, 2, 40, 1, COLOR_BG_BLUE, COLOR_FG_WHITE)) 
+  if(iCreateRect(TITLE, 2, 2, 42, 3, COLOR_BG_BLUE, COLOR_FG_WHITE)) 
     return 1;
 
-  if(iCreateRect(BOARD, 2, 5, 20, 20, COLOR_BG_BLACK, COLOR_FG_CYAN)) 
+  if(iCreateRect(BOARD, 2, 5, 22, 22, COLOR_BG_BLACK, COLOR_FG_CYAN)) 
     return 1;
 
-  if(iCreateRect(NEXT, 25, 5, 18, 6, COLOR_BG_BLACK, COLOR_FG_MAGENTA)) 
+  if(iCreateRect(NEXT, 25, 5, 20, 8, COLOR_BG_BLACK, COLOR_FG_MAGENTA)) 
     return 1;
 
-  if(iCreateRect(SCORE, 25, 13, 18, 4, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
+  if(iCreateRect(SCORE, 25, 13, 20, 6, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
     return 1;
 
-  if(iCreateRect(CONTROLS, 25, 19, 18, 6, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
+  if(iCreateRect(CONTROLS, 25, 19, 20, 8, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
     return 1;
 
   return 0;

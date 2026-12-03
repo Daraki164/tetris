@@ -10,7 +10,7 @@ BIN_DIR = bin
 
 MKDIR_CMD = mkdir -p
 RM_CMD = rm -rf
-MATH_FLAG = -lm
+#MATH_FLAG = -lm
 
 OBJS = \
 	$(OBJ_DIR)/terminal_utils.o \
@@ -21,14 +21,14 @@ OBJS = \
 all: clean diretorio $(BIN_DIR)/main
 
 
-debug: CFLAGS = $(DEBUG_FLAGS) $(MATH_FLAG)
+debug: CFLAGS = $(DEBUG_FLAGS)
 debug: all
 
 $(BIN_DIR)/main: diretorio $(OBJS)
-	$(CC) $(CFLAGS) $(MATH_FLAG) -o $@ $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
-	$(CC) $(CFLAGS) $(MATH_FLAG) -I$(INC_DIR) -c $< -o $@
+	$(CC) $(CFLAGS) -I$(INC_DIR) -c $< -o $@
 
 diretorio:
 	$(MKDIR_CMD) $(BIN_DIR) $(OBJ_DIR)

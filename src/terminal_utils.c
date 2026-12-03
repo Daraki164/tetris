@@ -132,6 +132,7 @@ void vFillArea(int iX, int iY, int iWidth, int iHeight, int iBGColor){
   }
 
   printf("%s", ANSI_RESET);
+  fflush(stdout);
 }
 
 void vSetColor(int iColor){
@@ -175,7 +176,7 @@ int iCreateRect(
   PSTRUCT_RECT pstNew;
 
   if(iType <= 0 || iX < 1 || iY < 1 ||
-    iWidth < 1 || iHeight < 1 ||
+    iWidth < 3 || iHeight < 3 ||
     !bValidBG(iBGColor) || !bValidFG(iTColor)) return 1;
 
   if(iWidth - 1 > INT_MAX - iX || iHeight - 1 > INT_MAX - iY)
@@ -188,8 +189,8 @@ int iCreateRect(
   pstNew-> iType    = iType;
   pstNew-> iX       = iX;
   pstNew-> iY       = iY;
-  pstNew-> iWidth   = iWidth + 2;
-  pstNew-> iHeight  = iHeight + 2;
+  pstNew-> iWidth   = iWidth;
+  pstNew-> iHeight  = iHeight;
   pstNew-> iBGColor = iBGColor;
   pstNew-> iTColor  = iTColor;
   pstNew-> pstNext  = NULL;

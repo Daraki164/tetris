@@ -22,6 +22,7 @@ typedef struct STRUCT_PIECE {
   int iX;
   int iY;
   int iColor;
+  ENUM_PIECE eType;
 }STRUCT_PIECE, *PSTRUCT_PIECE;
 
   typedef enum ENUM_PANEL {
@@ -31,6 +32,7 @@ typedef struct STRUCT_PIECE {
     PANEL_SCORE,
     PANEL_CONTROLS
   }ENUM_PANEL;
+
 
   #define TITLE    1
   #define BOARD    2
@@ -44,6 +46,9 @@ typedef struct STRUCT_PIECE {
 
   void vDrawInterface ();
   void vDrawCell(int iX, int iY, int iColor);
-  void vDrawPiece(const PSTRUCT_PIECE pstPiece);
+  void vDrawPiece(const STRUCT_PIECE *pstPiece);
   void vDrawNext(const PSTRUCT_PIECE pstPiece);
+
+  void vMovePiece(PSTRUCT_PIECE pstPiece, int iDX, int iDY);
+  void vRotatePiece(PSTRUCT_PIECE pstPiece);
 #endif
