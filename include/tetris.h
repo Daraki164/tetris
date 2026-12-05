@@ -22,16 +22,18 @@ typedef struct STRUCT_PIECE {
   int iX;
   int iY;
   int iColor;
+  int iRotationSize;
   ENUM_PIECE eType;
 }STRUCT_PIECE, *PSTRUCT_PIECE;
 
-  typedef enum ENUM_PANEL {
-    PANEL_TITLE = 1,
-    PANEL_BOARD,
-    PANEL_NEXT,
-    PANEL_SCORE,
-    PANEL_CONTROLS
-  }ENUM_PANEL;
+
+typedef enum ENUM_PANEL {
+  PANEL_TITLE = 1,
+  PANEL_BOARD,
+  PANEL_NEXT,
+  PANEL_SCORE,
+  PANEL_CONTROLS
+}ENUM_PANEL;
 
 
   #define TITLE    1
@@ -40,15 +42,25 @@ typedef struct STRUCT_PIECE {
   #define SCORE    4
   #define CONTROLS 5
 
-  int iCreateInterface();
+  #define KEY_LEFT   'A'
+  #define KEY_RIGHT  'D'
+  #define KEY_ROTATE 'W'
+  #define KEY_DOWN   'S'
+  #define KEY_QUIT   'Q'
+
+  int iCreateInterface ();
   int iDrawTextCentered(int iType, const char *pszText);
-  int iInitPiece(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
+  int iInitPiece       (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
+  int iInitNext        (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
+  int iHandleInput     (PSTRUCT_PIECE pstPiece);
 
   void vDrawInterface ();
   void vDrawCell(int iX, int iY, int iColor);
   void vDrawPiece(const STRUCT_PIECE *pstPiece);
   void vDrawNext(const PSTRUCT_PIECE pstPiece);
 
-  void vMovePiece(PSTRUCT_PIECE pstPiece, int iDX, int iDY);
+  void vMovePiece  (PSTRUCT_PIECE pstPiece, int iDX, int iDY);
+  void vErasePiece (const STRUCT_PIECE *pstPiece);
   void vRotatePiece(PSTRUCT_PIECE pstPiece);
+  
 #endif

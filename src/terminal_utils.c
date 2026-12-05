@@ -1,9 +1,12 @@
-#include <terminal_utils.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
 #include <limits.h>
+#include <unistd.h>
+#include <errno.h>
+
+#include <terminal_utils.h>
 
 static int iDrawText(int iType, const char *pszText, int iLine, int bCentered);
 static int bTextFits(const char *pszText, int iWidth);
@@ -12,6 +15,38 @@ static int bValidBG(int iColor);
 static void vApplyAttr(const char *pszAttr);
 
 static STRUCT_RECT_LIST gstRectList = {NULL, NULL};
+
+int iReadKey(){
+  unsigned char ucByte;
+
+  while(read(STDIN_FILENO, &ucByte, 1) < 0);
+  
+  return ucByte;
+}
+
+int iRestoreKeyboard(PSTRUCT_TERMIOS pstOriginal){
+  if(pstOriginal == NULL) return 1;
+
+  if(tcsetattr(STDIN_FILENO, TCSANOW, pstOriginal) == -1) return 1;
+  return 0;
+}
+
+int iInitKeyboard(PSTRUCT_TERMIOS pstOriginal){
+  STRUCT_TERMIOS stConfig;
+
+  if(pstOriginal == NULL) return 1;
+
+  if(tcgetattr(STDIN_FILENO, pstOriginal) == -1) return 1;
+
+  stConfig = *pstOriginal;
+  stConfig.c_lflag &= ~(ICANON | ECHO);
+  stConfig.c_cc[VMIN] = 0;
+  stConfig.c_cc[VTIME] = 0;
+
+  if(tcsetattr(STDIN_FILENO, TCSANOW, &stConfig) == -1) return 1;
+
+  return 0;
+}
 
 static int iDrawText(
   int iType, 

@@ -1,6 +1,8 @@
 #ifndef TERMINAL_UTILS_H
   #define TERMINAL_UTILS_H
 
+  #include<termios.h>
+
   typedef struct STRUCT_RECT{
     int iType;
     int iX;
@@ -16,6 +18,9 @@
     PSTRUCT_RECT pstFirst;
     PSTRUCT_RECT pstLast;
   }STRUCT_RECT_LIST, *PSTRUCT_RECT_LIST;
+
+  typedef struct termios STRUCT_TERMIOS;
+  typedef struct termios *PSTRUCT_TERMIOS;
 
   #define ANSI_RESET  "\033[0m"
   #define ANSI_END   ((const char *)0)
@@ -130,13 +135,12 @@
     int iTColor
   );
 
+
   int iDrawLine     (int iType, const char *pszText, int iLine);
   int iDrawCentered (int iType, const char *pszText, int iLine);
 
-  /*
-  vinitRectList
-  iCreateRect
-  ajustarr draw e fill aprtir de itype
-  */
+  int iInitKeyboard   (PSTRUCT_TERMIOS pstOriginal);
+  int iRestoreKeyboard(PSTRUCT_TERMIOS pstOriginal); 
+  int iReadKey        ();
 
 #endif
