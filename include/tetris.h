@@ -62,5 +62,10 @@ typedef enum ENUM_PANEL {
   void vMovePiece  (PSTRUCT_PIECE pstPiece, int iDX, int iDY);
   void vErasePiece (const STRUCT_PIECE *pstPiece);
   void vRotatePiece(PSTRUCT_PIECE pstPiece);
+
+  int iGetPieceMaxX(PSTRUCT_PIECE pstPiece);
+  int iGetPieceMaxY(PSTRUCT_PIECE pstPiece);
+  int iGetPieceMinX(PSTRUCT_PIECE pstPiece);
+  int iGetPieceMinY(PSTRUCT_PIECE pstPiece);
   
 #endif

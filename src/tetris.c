@@ -45,6 +45,94 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
+int iGetPieceMaxX(PSTRUCT_PIECE pstPiece){
+  int iCol;
+  int iRow;
+  int iMaxX = 0;
+
+  if(pstPiece == NULL) return 0;
+  
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++)
+      if(pstPiece->iMatrix[iRow][iCol] && iCol > iMaxX) 
+        iMaxX = iCol;
+        
+  return iMaxX;
+}
+
+int iGetPieceMaxY(PSTRUCT_PIECE pstPiece){
+  int iCol;
+  int iRow;
+  int iMaxY = 0;
+
+  if(pstPiece == NULL) return 0;
+  
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++)
+      if(pstPiece->iMatrix[iRow][iCol] && iRow > iMaxY) 
+        iMaxY = iRow;
+        
+  return iMaxY;
+}
+
+int iGetPieceMinX(PSTRUCT_PIECE pstPiece){
+  int iCol;
+  int iRow;
+  int iMinX = PIECE_SIZE - 1;
+
+  if(pstPiece == NULL) return 0;
+  
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++)
+      if(pstPiece->iMatrix[iRow][iCol] && iCol < iMinX) 
+        iMinX = iCol;
+        
+  return iMinX;
+}
+
+int iGetPieceMinY(PSTRUCT_PIECE pstPiece){
+  int iCol;
+  int iRow;
+  int iMinY = PIECE_SIZE - 1;
+
+  if(pstPiece == NULL) return 0;
+  
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++)
+      if(pstPiece->iMatrix[iRow][iCol] && iRow < iMinY) 
+        iMinY = iRow;
+        
+  return iMinY;
+}
+
+int bIsPieceOnBoard(PSTRUCT_PIECE pstPiece){
+  PSTRUCT_RECT pstBoard;
+  int iMaxX;
+  int iMaxY;
+  int iMinX;
+  int iMinY;
+  int iCols;
+  int iRows;
+
+  if(pstPiece == NULL) return 0;
+  if((pstBoard = pstGetRect(BOARD)) == NULL) return 0;
+
+  iCols = (pstBoard->iWidth  - 2) / CELL_WIDTH;
+  iRows =  pstBoard->iHeight - 2;
+
+  if(iCols <= 0 || iRows <= 0) return 0;
+
+  iMaxX = pstPiece->iX + iGetPieceMaxX(pstPiece);
+  iMinX = pstPiece->iX + iGetPieceMinX(pstPiece);
+  iMaxY = pstPiece->iY + iGetPieceMaxY(pstPiece);
+  iMinY = pstPiece->iY + iGetPieceMinY(pstPiece);
+
+  if(iMinX < 0 || iMaxX >= iCols) return 0;
+  if(iMinY < 0 || iMaxY >= iRows) return 0;
+
+  return 1;
+}
+
 int iHandleInput(PSTRUCT_PIECE pstPiece){
   switch (toupper(iReadKey())){
     case KEY_LEFT:
@@ -129,8 +217,15 @@ void vRotatePiece(PSTRUCT_PIECE pstPiece){
 }
 
 void vMovePiece(PSTRUCT_PIECE pstPiece, int iDX, int iDY){
+  STRUCT_PIECE stWorkPiece;
+
   if(pstPiece == NULL) return;
 
+  memcpy(&stWorkPiece, pstPiece, sizeof(stWorkPiece));
+  stWorkPiece.iX += iDX;
+  stWorkPiece.iY += iDY;
+  if(!bIsPieceOnBoard(&stWorkPiece)) return;
+  
   pstPiece->iX += iDX;
   pstPiece->iY += iDY;
 }
