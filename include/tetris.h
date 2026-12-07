@@ -1,40 +1,25 @@
 #ifndef TETRIS_H
   #define TETRIS_H
 
-  #define BOARD_WIDTH 10
-  #define BOARD_HEIGHT 20
-  #define CELL_WIDTH 2
-  #define PIECE_SIZE 4
+  #include <piece.h>
+  #include <board.h>
 
-typedef enum ENUM_PIECE {
-  PIECE_I = 0, 
-  PIECE_O, 
-  PIECE_T, 
-  PIECE_S,
-  PIECE_Z, 
-  PIECE_J, 
-  PIECE_L, 
-  PIECE_COUNT
-}ENUM_PIECE;
+  typedef enum ENUM_PANEL {
+    PANEL_TITLE = 1,
+    PANEL_BOARD,
+    PANEL_NEXT,
+    PANEL_SCORE,
+    PANEL_CONTROLS
+  }ENUM_PANEL;
 
-typedef struct STRUCT_PIECE {
-  int iMatrix[PIECE_SIZE][PIECE_SIZE];
-  int iX;
-  int iY;
-  int iColor;
-  int iRotationSize;
-  ENUM_PIECE eType;
-}STRUCT_PIECE, *PSTRUCT_PIECE;
-
-
-typedef enum ENUM_PANEL {
-  PANEL_TITLE = 1,
-  PANEL_BOARD,
-  PANEL_NEXT,
-  PANEL_SCORE,
-  PANEL_CONTROLS
-}ENUM_PANEL;
-
+  typedef struct STRUCT_GAME {
+    STRUCT_BOARD stBoard;
+    STRUCT_PIECE stPiece;
+    STRUCT_PIECE stNext;
+    unsigned long ulLastGravity;
+    unsigned long ulGravityInterval;
+    int bGameOver;
+  } STRUCT_GAME, *PSTRUCT_GAME;
 
   #define TITLE    1
   #define BOARD    2
@@ -52,20 +37,26 @@ typedef enum ENUM_PANEL {
   int iDrawTextCentered(int iType, const char *pszText);
   int iInitPiece       (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
   int iInitNext        (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
-  int iHandleInput     (PSTRUCT_PIECE pstPiece);
+  int iHandleInput     (PSTRUCT_GAME pstGame);
 
   void vDrawInterface ();
-  void vDrawCell(int iX, int iY, int iColor);
-  void vDrawPiece(const STRUCT_PIECE *pstPiece);
-  void vDrawNext(const PSTRUCT_PIECE pstPiece);
+ 
+  void vDrawPiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece);
+  void vDrawNext(const STRUCT_PIECE *pstPiece);
 
-  void vMovePiece  (PSTRUCT_PIECE pstPiece, int iDX, int iDY);
-  void vErasePiece (const STRUCT_PIECE *pstPiece);
-  void vRotatePiece(PSTRUCT_PIECE pstPiece);
+  int bMovePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece, int iDX, int iDY);
+  int bRotatePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece);
+  void vErasePiece(const PSTRUCT_BOARD pstBoard, const STRUCT_PIECE *pstPiece);
 
-  int iGetPieceMaxX(PSTRUCT_PIECE pstPiece);
-  int iGetPieceMaxY(PSTRUCT_PIECE pstPiece);
-  int iGetPieceMinX(PSTRUCT_PIECE pstPiece);
-  int iGetPieceMinY(PSTRUCT_PIECE pstPiece);
+  int iGetPieceMaxX(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMaxY(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMinX(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMinY(const STRUCT_PIECE *pstPiece);
+
+  int iInitGravity(PSTRUCT_GAME pstGame);
+  int iHandleGravity(PSTRUCT_GAME pstGame);
+  int iStepDown(PSTRUCT_GAME pstGame);
+  int iPromoteNext(PSTRUCT_GAME pstGame);
+  int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY);
   
 #endif

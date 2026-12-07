@@ -15,6 +15,7 @@ RM_CMD = rm -rf
 OBJS = \
 	$(OBJ_DIR)/terminal_utils.o \
 	$(OBJ_DIR)/tetris.o \
+	$(OBJ_DIR)/board.o \
 	$(OBJ_DIR)/main.o
 
 

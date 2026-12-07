@@ -1,9 +1,25 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include <terminal_utils.h>
 #include <tetris.h>
+#include <piece.h>
+#include <board.h>
+
+static int iGetTimeMs(unsigned long *pulTime){
+  struct timespec stTime;
+
+  if(pulTime == NULL) return 1;
+  if(clock_gettime(CLOCK_MONOTONIC, &stTime) == -1)
+    return 1;
+
+  *pulTime = (unsigned long)stTime.tv_sec * 1000UL +
+             (unsigned long)stTime.tv_nsec / 1000000UL;
+  return 0;
+}
 
 static int iCalcRotationSize(const STRUCT_PIECE *pstPiece){
   int iRow, iCol;
@@ -45,7 +61,97 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
-int iGetPieceMaxX(PSTRUCT_PIECE pstPiece){
+int iHandleGravity(PSTRUCT_GAME pstGame){
+  unsigned long ulNow;
+  if(pstGame == NULL) return -1;
+
+  if(iGetTimeMs(&ulNow) != 0) return -1;
+
+  if(ulNow - pstGame->ulLastGravity >= pstGame->ulGravityInterval){
+    iStepDown(pstGame);
+  }
+  if(pstGame->bGameOver) return 1;
+  pstGame->ulLastGravity = ulNow;
+  return 0;
+}
+
+int iInitGravity(PSTRUCT_GAME pstGame){
+  unsigned long ulNow;
+  if(pstGame == NULL) return -1;
+
+  if(iGetTimeMs(&ulNow) != 0) return -1;
+
+  pstGame->ulGravityInterval = 500UL;
+  pstGame->ulLastGravity = ulNow;
+  return 0;
+}
+
+int iStepDown(PSTRUCT_GAME pstGame){
+  STRUCT_PIECE stWorkPiece;
+  
+  if(pstGame == NULL) return -1;
+  if(pstGame->bGameOver) return 1;
+  stWorkPiece = pstGame->stPiece;
+  
+  if(bMovePiece(&pstGame->stBoard, &pstGame->stPiece, 0, 1)){
+    vErasePiece(&pstGame->stBoard, &stWorkPiece);
+    vDrawPiece(&pstGame->stBoard, &pstGame->stPiece);
+    return 0;
+  }
+ 
+  vLockPiece(&pstGame->stBoard, &pstGame->stPiece);
+  return iPromoteNext(pstGame);
+}
+
+
+int iPromoteNext(PSTRUCT_GAME pstGame){
+  if(pstGame == NULL) return -1;
+
+  pstGame->stPiece = pstGame->stNext;
+  pstGame->stPiece.iY = 1;
+  pstGame->stPiece.iX = (BOARD_WIDTH - pstGame->stPiece.iRotationSize) / 2;
+
+  if(!bCanPlacePiece(&pstGame->stBoard, &pstGame->stPiece)){ 
+    pstGame->bGameOver = 1;
+    return 1;
+  }
+  if(iGeneratePiece(&pstGame->stNext, pstGame->stNext.iX, pstGame->stNext.iY) != 0)
+    return -1;
+    
+  vDrawNext(&pstGame->stNext);
+  
+  return 0;
+}
+
+int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY){
+  if(pstPiece == NULL) return -1;
+
+  srand((unsigned int)time(NULL));
+  
+  return iInitPiece(pstPiece, rand() % PIECE_COUNT, iX, iY);
+}
+
+int bCanPlacePiece (const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
+  int iCol, iRow;
+  int iX, iY;
+  
+  if(pstPiece == NULL) return 0;
+  if(pstBoard == NULL) return 0;
+  if(!bIsPieceOnBoard(pstPiece)) return 0;
+
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++){
+      if(pstPiece->iMatrix[iRow][iCol]){
+        iX = pstPiece->iX + iCol;
+        iY = pstPiece->iY + iRow;
+        if(pstBoard->aiMatrix[iY][iX]) return 0;
+      }
+    }
+
+  return 1;
+}
+
+int iGetPieceMaxX(const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
   int iMaxX = 0;
@@ -60,7 +166,7 @@ int iGetPieceMaxX(PSTRUCT_PIECE pstPiece){
   return iMaxX;
 }
 
-int iGetPieceMaxY(PSTRUCT_PIECE pstPiece){
+int iGetPieceMaxY(const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
   int iMaxY = 0;
@@ -75,7 +181,7 @@ int iGetPieceMaxY(PSTRUCT_PIECE pstPiece){
   return iMaxY;
 }
 
-int iGetPieceMinX(PSTRUCT_PIECE pstPiece){
+int iGetPieceMinX(const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
   int iMinX = PIECE_SIZE - 1;
@@ -90,7 +196,7 @@ int iGetPieceMinX(PSTRUCT_PIECE pstPiece){
   return iMinX;
 }
 
-int iGetPieceMinY(PSTRUCT_PIECE pstPiece){
+int iGetPieceMinY(const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
   int iMinY = PIECE_SIZE - 1;
@@ -105,68 +211,48 @@ int iGetPieceMinY(PSTRUCT_PIECE pstPiece){
   return iMinY;
 }
 
-int bIsPieceOnBoard(PSTRUCT_PIECE pstPiece){
-  PSTRUCT_RECT pstBoard;
-  int iMaxX;
-  int iMaxY;
-  int iMinX;
-  int iMinY;
-  int iCols;
-  int iRows;
 
-  if(pstPiece == NULL) return 0;
-  if((pstBoard = pstGetRect(BOARD)) == NULL) return 0;
+int iHandleInput(PSTRUCT_GAME pstGame){
+  STRUCT_PIECE stPrevious;
+  PSTRUCT_BOARD pstBoard;
+  PSTRUCT_PIECE pstPiece;
+  int iKey, bChanged = 0;
 
-  iCols = (pstBoard->iWidth  - 2) / CELL_WIDTH;
-  iRows =  pstBoard->iHeight - 2;
+  if(pstGame == NULL) return -2;
+  pstBoard = &pstGame->stBoard;
+  pstPiece = &pstGame->stPiece;
 
-  if(iCols <= 0 || iRows <= 0) return 0;
+  if(pstPiece == NULL) return -2;
+  if(pstBoard == NULL) return -2;
+  iKey = iReadKey();
+  if(iKey == -1) return 0;
+  if(iKey == -2) return -2;
 
-  iMaxX = pstPiece->iX + iGetPieceMaxX(pstPiece);
-  iMinX = pstPiece->iX + iGetPieceMinX(pstPiece);
-  iMaxY = pstPiece->iY + iGetPieceMaxY(pstPiece);
-  iMinY = pstPiece->iY + iGetPieceMinY(pstPiece);
+  stPrevious = *pstPiece;
 
-  if(iMinX < 0 || iMaxX >= iCols) return 0;
-  if(iMinY < 0 || iMaxY >= iRows) return 0;
-
-  return 1;
-}
-
-int iHandleInput(PSTRUCT_PIECE pstPiece){
-  switch (toupper(iReadKey())){
+  switch(toupper(iKey)) {
     case KEY_LEFT:
-      vErasePiece(pstPiece);
-      vMovePiece(pstPiece, -1, 0);
-      vDrawPiece(pstPiece);
+      bChanged = bMovePiece(pstBoard, pstPiece, -1, 0);
       break;
-    
     case KEY_RIGHT:
-      vErasePiece(pstPiece);
-      vMovePiece(pstPiece, 1, 0);
-      vDrawPiece(pstPiece);
+      bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
       break;
-    
     case KEY_DOWN:
-      vErasePiece(pstPiece);
-      vMovePiece(pstPiece, 0, 1);
-      vDrawPiece(pstPiece);
+      if(iStepDown(pstGame)) return 0;
       break;
-
     case KEY_ROTATE:
-      vErasePiece(pstPiece);
-      vRotatePiece(pstPiece);
-      vDrawPiece(pstPiece);
+      bChanged = bRotatePiece(pstBoard, pstPiece);
       break;
-
-    case KEY_QUIT:   /*colocar o quit por ultimo NÃO SE ESQUEÇA: 05/12/2026*/
+    case KEY_QUIT:
       return -1;
-      break;
-
     default:
       break;
-    }
-  
+  }
+
+  if(bChanged) {
+    vErasePiece(pstBoard, &stPrevious);
+    vDrawPiece(pstBoard ,pstPiece);
+  }
   return 0;
 }
 
@@ -183,54 +269,69 @@ int iInitNext(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY){
   return 0;
 }
 
-void vErasePiece(const STRUCT_PIECE *pstPiece){
-  PSTRUCT_RECT pstBoard;
-  int iCol;
-  int iRow;
+void vErasePiece(const PSTRUCT_BOARD pstBoard, const STRUCT_PIECE *pstPiece){
+  int iX, iY;
+  int iCol, iRow;
+  int iColor;
 
-  if((pstBoard = pstGetRect(BOARD)) == NULL) return;
+  if(pstBoard == NULL || pstBoard->pstRect == NULL) return;
   if(pstPiece == NULL) return;
 
   for(iRow = 0; iRow < PIECE_SIZE; iRow++)
-    for(iCol = 0; iCol < PIECE_SIZE; iCol++)
-      if(pstPiece->iMatrix[iRow][iCol])
-        vDrawCell(pstPiece->iX + iCol, pstPiece->iY + iRow, pstBoard->iBGColor);
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++){
+      if(!pstPiece->iMatrix[iRow][iCol]) continue;
+      iX = pstPiece->iX + iCol;
+      iY = pstPiece->iY + iRow;
+
+      if(iX < 0 || iX >= BOARD_WIDTH ||
+         iY < 0 || iY >= BOARD_HEIGHT) continue;
+
+      iColor = pstBoard->aiMatrix[iY][iX] ?
+               pstBoard->aiColor[iY][iX] : pstBoard->pstRect->iBGColor;
+
+      vDrawCell(pstBoard, iX, iY, iColor);
+    }
 }
 
-void vRotatePiece(PSTRUCT_PIECE pstPiece){
-  int iRow;
-  int iCol;
-  int iSize;
+int bRotatePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece){
+  STRUCT_PIECE stWorkPiece;
+  int iRow, iCol, iSize;
   int aiDest[PIECE_SIZE][PIECE_SIZE] = {{0}};
-  
-  if(pstPiece == NULL) return;
 
+  if(pstPiece == NULL) return 0;
+  if(pstBoard == NULL) return 0;
   iSize = pstPiece->iRotationSize;
-  if(iSize < 2 || iSize > PIECE_SIZE) return;
+  if(iSize < 2 || iSize > PIECE_SIZE) return 0;
 
-  for(iCol = 0; iCol < iSize; iCol++)
-    for(iRow = 0; iRow < iSize; iRow++)
-      aiDest[iCol][iSize - 1 - iRow] = pstPiece->iMatrix[iRow][iCol];
+  stWorkPiece = *pstPiece;
+  for(iRow = 0; iRow < iSize; iRow++)
+    for(iCol = 0; iCol < iSize; iCol++)
+      aiDest[iCol][iSize - 1 - iRow] =
+        pstPiece->iMatrix[iRow][iCol];
 
-  memcpy(pstPiece->iMatrix, aiDest, sizeof(pstPiece->iMatrix));
+  memcpy(stWorkPiece.iMatrix, aiDest, sizeof(stWorkPiece.iMatrix));
 
+  if(!bCanPlacePiece(pstBoard, &stWorkPiece)) return 0;
+
+  *pstPiece = stWorkPiece;
+  return 1;
 }
 
-void vMovePiece(PSTRUCT_PIECE pstPiece, int iDX, int iDY){
+int bMovePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece, int iDX, int iDY){
   STRUCT_PIECE stWorkPiece;
 
-  if(pstPiece == NULL) return;
+  if(pstPiece == NULL) return 0;
+  if(pstBoard == NULL) return 0;
 
-  memcpy(&stWorkPiece, pstPiece, sizeof(stWorkPiece));
+  stWorkPiece = *pstPiece;
   stWorkPiece.iX += iDX;
   stWorkPiece.iY += iDY;
-  if(!bIsPieceOnBoard(&stWorkPiece)) return;
-  
-  pstPiece->iX += iDX;
-  pstPiece->iY += iDY;
+  if(!bCanPlacePiece(pstBoard, &stWorkPiece)) return 0;
+  *pstPiece = stWorkPiece;
+  return 1;
 }
 
-void vDrawNext(const PSTRUCT_PIECE pstPiece){
+void vDrawNext(const STRUCT_PIECE *pstPiece){
   PSTRUCT_RECT pstNext;
   int iCol;
   int iRow;
@@ -263,34 +364,18 @@ void vDrawNext(const PSTRUCT_PIECE pstPiece){
         );
 }
 
-void vDrawPiece(const STRUCT_PIECE *pstPiece){
+void vDrawPiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
   int iCol;
   int iRow;
 
-  if(pstPiece == NULL) return;
+  if(pstBoard == NULL || pstPiece == NULL) return;
 
   for(iRow = 0; iRow < PIECE_SIZE; iRow++)
     for(iCol = 0; iCol < PIECE_SIZE; iCol++)
       if(pstPiece->iMatrix[iRow][iCol])
-        vDrawCell(pstPiece->iX + iCol, pstPiece->iY + iRow, pstPiece->iColor);
+        vDrawCell(pstBoard, pstPiece->iX + iCol, pstPiece->iY + iRow, pstPiece->iColor);
 
   fflush(stdout);
-}
-
-void vDrawCell(int iX, int iY, int iColor){
-  PSTRUCT_RECT pstBoard;
-  
-  int iTerminalX, iTerminalY;
-  if((pstBoard = pstGetRect(PANEL_BOARD)) == NULL) return;
-
-  if(iX < 0 || iX >= BOARD_WIDTH ||
-     iY < 0 || iY >= BOARD_HEIGHT) return;
-  
-
-  iTerminalX = pstBoard->iX + 1 + iX * CELL_WIDTH;
-  iTerminalY = pstBoard->iY + 1 + iY;
-
-  vFillArea(iTerminalX, iTerminalY, CELL_WIDTH, 1, iColor);
 }
 
 int iInitPiece(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY){
@@ -340,8 +425,13 @@ int iCreateInterface(){
   if(iCreateRect(TITLE, 2, 2, 42, 3, COLOR_BG_BLUE, COLOR_FG_WHITE)) 
     return 1;
 
-  if(iCreateRect(BOARD, 2, 5, 22, 22, COLOR_BG_BLACK, COLOR_FG_CYAN)) 
-    return 1;
+  if(iCreateRect(
+    BOARD, 2, 5, 
+    BOARD_WIDTH * CELL_WIDTH + 2,
+    BOARD_HEIGHT + 2,
+    COLOR_BG_BLACK, 
+    COLOR_FG_CYAN
+  ))  return 1;
 
   if(iCreateRect(NEXT, 25, 5, 20, 8, COLOR_BG_BLACK, COLOR_FG_MAGENTA)) 
     return 1;

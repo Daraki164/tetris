@@ -18,10 +18,15 @@ static STRUCT_RECT_LIST gstRectList = {NULL, NULL};
 
 int iReadKey(){
   unsigned char ucByte;
+  ssize_t iRead;
 
-  while(read(STDIN_FILENO, &ucByte, 1) < 0);
-  
-  return ucByte;
+  do{
+    iRead = read(STDIN_FILENO, &ucByte, 1);
+  } while(iRead == -1 && errno == EINTR);
+
+  if(iRead == 1) return (int)ucByte;
+  if(iRead == 0) return -1;
+  return -2;
 }
 
 int iRestoreKeyboard(PSTRUCT_TERMIOS pstOriginal){
