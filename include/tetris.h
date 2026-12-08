@@ -43,15 +43,11 @@
  
   void vDrawPiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece);
   void vDrawNext(const STRUCT_PIECE *pstPiece);
+  void vPositionSpawn(PSTRUCT_PIECE pstPiece);
 
   int bMovePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece, int iDX, int iDY);
   int bRotatePiece(const STRUCT_BOARD *pstBoard, PSTRUCT_PIECE pstPiece);
-  void vErasePiece(const PSTRUCT_BOARD pstBoard, const STRUCT_PIECE *pstPiece);
-
-  int iGetPieceMaxX(const STRUCT_PIECE *pstPiece);
-  int iGetPieceMaxY(const STRUCT_PIECE *pstPiece);
-  int iGetPieceMinX(const STRUCT_PIECE *pstPiece);
-  int iGetPieceMinY(const STRUCT_PIECE *pstPiece);
+  void vErasePiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece);
 
   int iInitGravity(PSTRUCT_GAME pstGame);
   int iHandleGravity(PSTRUCT_GAME pstGame);

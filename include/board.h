@@ -15,8 +15,13 @@
 
   void vDrawCell(const STRUCT_BOARD *pstBoard, int iX, int iY, int iColor);
   void vLockPiece(PSTRUCT_BOARD pstBoard, const STRUCT_PIECE *pstPiece);
+  void vDrawBoard(const STRUCT_BOARD *pstBoard);
 
   int bInitBoard(PSTRUCT_BOARD pstBoard);
   int bCanPlacePiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece);
+  int bIsPieceOnBoard(const STRUCT_PIECE *pstPiece);
+
+  int bIsLineFull(const STRUCT_BOARD *pstBoard, int iRow);
+  int iClearFullLines(PSTRUCT_BOARD pstBoard);
 
 #endif

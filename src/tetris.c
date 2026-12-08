@@ -61,18 +61,23 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
+void vPositionSpawn(PSTRUCT_PIECE pstPiece){
+  if(pstPiece == NULL) return;
+  pstPiece->iX = (BOARD_WIDTH - pstPiece->iRotationSize) / 2;
+  pstPiece->iY = 0;
+}
+
 int iHandleGravity(PSTRUCT_GAME pstGame){
   unsigned long ulNow;
   if(pstGame == NULL) return -1;
+  if(pstGame->bGameOver) return 1;
 
   if(iGetTimeMs(&ulNow) != 0) return -1;
 
-  if(ulNow - pstGame->ulLastGravity >= pstGame->ulGravityInterval){
-    iStepDown(pstGame);
-  }
-  if(pstGame->bGameOver) return 1;
+  if(ulNow - pstGame->ulLastGravity < pstGame->ulGravityInterval)return 0;
+
   pstGame->ulLastGravity = ulNow;
-  return 0;
+  return iStepDown(pstGame);
 }
 
 int iInitGravity(PSTRUCT_GAME pstGame){
@@ -100,33 +105,39 @@ int iStepDown(PSTRUCT_GAME pstGame){
   }
  
   vLockPiece(&pstGame->stBoard, &pstGame->stPiece);
+  
+  if(iClearFullLines(&pstGame->stBoard) > 0) vDrawBoard(&pstGame->stBoard);
+
   return iPromoteNext(pstGame);
 }
 
 
 int iPromoteNext(PSTRUCT_GAME pstGame){
+  unsigned long ulNow;
+
   if(pstGame == NULL) return -1;
 
   pstGame->stPiece = pstGame->stNext;
-  pstGame->stPiece.iY = 1;
-  pstGame->stPiece.iX = (BOARD_WIDTH - pstGame->stPiece.iRotationSize) / 2;
+  vPositionSpawn(&pstGame->stPiece);
 
-  if(!bCanPlacePiece(&pstGame->stBoard, &pstGame->stPiece)){ 
+  if(!bCanPlacePiece(&pstGame->stBoard, &pstGame->stPiece)){
     pstGame->bGameOver = 1;
     return 1;
   }
-  if(iGeneratePiece(&pstGame->stNext, pstGame->stNext.iX, pstGame->stNext.iY) != 0)
+
+  if(iGeneratePiece(&pstGame->stNext, 0, 0) != 0)
     return -1;
-    
+
   vDrawNext(&pstGame->stNext);
-  
+  vDrawPiece(&pstGame->stBoard, &pstGame->stPiece);
+
+  if(iGetTimeMs(&ulNow) != 0) return -1;
+  pstGame->ulLastGravity = ulNow;
   return 0;
 }
 
 int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY){
   if(pstPiece == NULL) return -1;
-
-  srand((unsigned int)time(NULL));
   
   return iInitPiece(pstPiece, rand() % PIECE_COUNT, iX, iY);
 }
@@ -216,7 +227,7 @@ int iHandleInput(PSTRUCT_GAME pstGame){
   STRUCT_PIECE stPrevious;
   PSTRUCT_BOARD pstBoard;
   PSTRUCT_PIECE pstPiece;
-  int iKey, bChanged = 0;
+  int iKey, iStep, bChanged = 0;
 
   if(pstGame == NULL) return -2;
   pstBoard = &pstGame->stBoard;
@@ -238,7 +249,9 @@ int iHandleInput(PSTRUCT_GAME pstGame){
       bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
       break;
     case KEY_DOWN:
-      if(iStepDown(pstGame)) return 0;
+      iStep = iStepDown(pstGame);
+      if(iStep < 0) return -2;
+      return 0;
       break;
     case KEY_ROTATE:
       bChanged = bRotatePiece(pstBoard, pstPiece);
@@ -269,7 +282,7 @@ int iInitNext(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY){
   return 0;
 }
 
-void vErasePiece(const PSTRUCT_BOARD pstBoard, const STRUCT_PIECE *pstPiece){
+void vErasePiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
   int iX, iY;
   int iCol, iRow;
   int iColor;

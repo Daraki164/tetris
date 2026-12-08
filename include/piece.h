@@ -23,6 +23,9 @@
     ENUM_PIECE eType;
   }STRUCT_PIECE, *PSTRUCT_PIECE;
 
-  int bIsPieceOnBoard(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMaxX(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMaxY(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMinX(const STRUCT_PIECE *pstPiece);
+  int iGetPieceMinY(const STRUCT_PIECE *pstPiece);
 
 #endif
