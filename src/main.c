@@ -2,10 +2,11 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+
 #include <terminal_utils.h>
 #include <tetris.h>
 #include <board.h>
-#include <piece.h>
+
 
 int main(void)
 {
@@ -19,6 +20,8 @@ int main(void)
   vClearScreen();
 
   if(iCreateInterface()) goto cleanup;
+  if(bInitScore(&stGame)) goto cleanup;
+  if(iDrawScore(&stGame)) goto cleanup;
   if(bInitBoard(&stGame.stBoard)) goto cleanup;
   if(iGeneratePiece(&stGame.stPiece, 0, 0)) goto cleanup;
 

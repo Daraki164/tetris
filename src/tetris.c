@@ -61,6 +61,62 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
+int iDrawScore(const STRUCT_GAME *pstGame){
+  char szText[128];
+
+  if(pstGame == NULL) return -1;
+
+  vDrawBox(SCORE);
+  snprintf(szText, sizeof(szText), "SCORE: %07lu", pstGame->ulScore);
+  if(iDrawLine(SCORE, szText, 1)) return -1;
+
+  snprintf(szText, sizeof(szText), "LINES: %07lu", pstGame->ulLines);
+  if(iDrawLine(SCORE, szText, 2)) return -1;
+
+  snprintf(szText, sizeof(szText), "LEVEL: %07lu", pstGame->ulLevel);
+  if(iDrawLine(SCORE, szText, 3)) return -1;
+  
+  snprintf(szText, sizeof(szText), "SPEED: %07lu", pstGame->ulGravityInterval);
+  if(iDrawLine(SCORE, szText, 4)) return -1;
+
+  return 0;
+}
+
+int iApplyClearedLines(PSTRUCT_GAME pstGame, int iLines){
+  unsigned long ulLevel;
+
+  if(pstGame == NULL) return -1;
+  if(iLines == 0) return 0;
+
+  pstGame->ulLines += iLines;
+
+  if     (iLines == 1) pstGame->ulScore += 100;
+  else if(iLines == 2) pstGame->ulScore += 300;
+  else if(iLines == 3) pstGame->ulScore += 500;
+  else pstGame->ulScore += 800;
+  
+  ulLevel = pstGame->ulLevel;
+  pstGame->ulLevel = 1 + pstGame->ulLines / 10;
+  
+  if(ulLevel < pstGame->ulLevel &&  pstGame->ulLevel > 1)
+    pstGame->ulGravityInterval -= 50;
+
+  iDrawScore(pstGame);
+
+  return 0;
+}
+
+int bInitScore(PSTRUCT_GAME pstGame){
+  if(pstGame == NULL) return 1;
+
+  pstGame->ulScore = 0;
+  pstGame->ulLines = 0;
+  pstGame->ulLevel = 1;
+
+  iInitGravity(pstGame);
+  return 0;
+}
+
 void vPositionSpawn(PSTRUCT_PIECE pstPiece){
   if(pstPiece == NULL) return;
   pstPiece->iX = (BOARD_WIDTH - pstPiece->iRotationSize) / 2;
@@ -93,6 +149,7 @@ int iInitGravity(PSTRUCT_GAME pstGame){
 
 int iStepDown(PSTRUCT_GAME pstGame){
   STRUCT_PIECE stWorkPiece;
+  int iLines;
   
   if(pstGame == NULL) return -1;
   if(pstGame->bGameOver) return 1;
@@ -105,8 +162,9 @@ int iStepDown(PSTRUCT_GAME pstGame){
   }
  
   vLockPiece(&pstGame->stBoard, &pstGame->stPiece);
-  
-  if(iClearFullLines(&pstGame->stBoard) > 0) vDrawBoard(&pstGame->stBoard);
+
+  if((iLines = iClearFullLines(&pstGame->stBoard)) > 0) vDrawBoard(&pstGame->stBoard);
+  iApplyClearedLines(pstGame, iLines);
 
   return iPromoteNext(pstGame);
 }
@@ -416,11 +474,6 @@ void vDrawInterface(){
 
   vDrawBox(NEXT);
   if(iDrawLine(NEXT, "NEXT", 1)) return;
-
-  vDrawBox(SCORE);
-  if(iDrawLine(SCORE, "SCORE: 0000", 1)) return;
-  if(iDrawLine(SCORE, "LINES: 0", 2)) return;
-  if(iDrawLine(SCORE, "LEVEL: 1", 3)) return;
 
   vDrawBox(CONTROLS);
   if(iDrawLine(CONTROLS, "CONTROLES:", 1))return;

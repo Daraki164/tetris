@@ -19,6 +19,9 @@
     unsigned long ulLastGravity;
     unsigned long ulGravityInterval;
     int bGameOver;
+    unsigned long ulScore;
+    unsigned long ulLines;
+    unsigned long ulLevel;
   } STRUCT_GAME, *PSTRUCT_GAME;
 
   #define TITLE    1
@@ -54,5 +57,8 @@
   int iStepDown(PSTRUCT_GAME pstGame);
   int iPromoteNext(PSTRUCT_GAME pstGame);
   int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY);
-  
+  int bInitScore(PSTRUCT_GAME pstGame);
+
+  int iApplyClearedLines(PSTRUCT_GAME pstGame, int iLines);
+  int iDrawScore(const STRUCT_GAME *pstGame);
 #endif
