@@ -9,6 +9,30 @@
 #include <piece.h>
 #include <board.h>
 
+static int iDrawScoreValue(const char *pszLabel, unsigned long ulValue, int iLine){
+  const STRUCT_RECT *pstRect = pstGetRect(PANEL_SCORE);
+  char szText[128];
+  int iLen, iWidth;
+
+  if(pstRect == NULL) return -1;
+  iWidth = pstRect->iWidth - 2;
+  iLen = snprintf(szText, sizeof(szText), "%s: %07lu",
+                  pszLabel, ulValue);
+  if(iLen < 0) return -1;
+  if((size_t)iLen >= sizeof(szText) || iLen > iWidth) {
+    iLen = snprintf(szText, sizeof(szText), "%s: LIMITE", pszLabel);
+    if(iLen < 0 || (size_t)iLen >= sizeof(szText) || iLen > iWidth)
+      return -1;
+  }
+  return iDrawLine(PANEL_SCORE, szText, iLine) ? -1 : 0;
+}
+
+static unsigned long ulGravityForLevel(unsigned long ulLevel){
+  if(ulLevel <= 1UL) return 500UL;
+  if(ulLevel >= 9UL) return 100UL;
+  return 500UL - (ulLevel - 1UL) * 50UL;
+}
+
 static int iGetTimeMs(unsigned long *pulTime){
   struct timespec stTime;
 
@@ -66,69 +90,50 @@ int iHardDrop(PSTRUCT_GAME pstGame){
 
   if(pstGame == NULL) return -1;
   if(pstGame->bGameOver) return 1;
+  if(pstGame->bPaused) return 0;
 
   stWorkPiece = pstGame->stPiece;
-  vErasePiece(&pstGame->stBoard ,&pstGame->stPiece);
   while(bMovePiece(&pstGame->stBoard, &stWorkPiece, 0, 1));
 
+  vErasePiece(&pstGame->stBoard, &pstGame->stPiece);
   pstGame->stPiece = stWorkPiece;
-  
+
+  vDrawPiece(&pstGame->stBoard, &pstGame->stPiece);
   return iStepDown(pstGame);
 }
 
 int iDrawScore(const STRUCT_GAME *pstGame){
-  char szText[128];
 
   if(pstGame == NULL) return -1;
+  if(iDrawScoreValue("SCORE", pstGame->ulScore, 1)) return -1;
+  if(iDrawScoreValue("LINES", pstGame->ulLines, 2)) return -1;
+  if(iDrawScoreValue("LEVEL", pstGame->ulLevel, 3)) return -1;
+  if(iDrawScoreValue("SPEED", pstGame->ulGravityInterval, 4)) return -1;
 
-  vDrawBox(SCORE);
-  snprintf(szText, sizeof(szText), "SCORE: %07lu", pstGame->ulScore);
-  if(iDrawLine(SCORE, szText, 1)) return -1;
-
-  snprintf(szText, sizeof(szText), "LINES: %07lu", pstGame->ulLines);
-  if(iDrawLine(SCORE, szText, 2)) return -1;
-
-  snprintf(szText, sizeof(szText), "LEVEL: %07lu", pstGame->ulLevel);
-  if(iDrawLine(SCORE, szText, 3)) return -1;
-  
-  snprintf(szText, sizeof(szText), "SPEED: %07lu", pstGame->ulGravityInterval);
-  if(iDrawLine(SCORE, szText, 4)) return -1;
-
-  return 0;
+  return fflush(stdout) == EOF ? -1 : 0;
 }
 
 int iApplyClearedLines(PSTRUCT_GAME pstGame, int iLines){
-  unsigned long ulLevel;
+  static const unsigned long aulPoints[] = {
+    0UL, 100UL, 300UL, 500UL, 800UL
+  };
 
-  if(pstGame == NULL) return -1;
+  if(pstGame == NULL || iLines < 0 || iLines > 4) return -1;
   if(iLines == 0) return 0;
 
-  pstGame->ulLines += iLines;
-
-  if     (iLines == 1) pstGame->ulScore += 100;
-  else if(iLines == 2) pstGame->ulScore += 300;
-  else if(iLines == 3) pstGame->ulScore += 500;
-  else pstGame->ulScore += 800;
-  
-  ulLevel = pstGame->ulLevel;
-  pstGame->ulLevel = 1 + pstGame->ulLines / 10;
-  
-  if(ulLevel < pstGame->ulLevel &&  pstGame->ulLevel > 1)
-    pstGame->ulGravityInterval -= 50;
-
-  iDrawScore(pstGame);
-
+  pstGame->ulScore += aulPoints[iLines] * pstGame->ulLevel;
+  pstGame->ulLines += (unsigned long)iLines;
+  pstGame->ulLevel = 1UL + pstGame->ulLines / 10UL;
+  pstGame->ulGravityInterval = ulGravityForLevel(pstGame->ulLevel);
   return 0;
 }
 
-int bInitScore(PSTRUCT_GAME pstGame){
-  if(pstGame == NULL) return 1;
-
-  pstGame->ulScore = 0;
-  pstGame->ulLines = 0;
-  pstGame->ulLevel = 1;
-
-  iInitGravity(pstGame);
+int iInitScore(PSTRUCT_GAME pstGame){
+  if(pstGame == NULL) return -1;
+  pstGame->ulScore = 0UL;
+  pstGame->ulLines = 0UL;
+  pstGame->ulLevel = 1UL;
+  pstGame->ulGravityInterval = ulGravityForLevel(pstGame->ulLevel);
   return 0;
 }
 
@@ -140,52 +145,52 @@ void vPositionSpawn(PSTRUCT_PIECE pstPiece){
 
 int iHandleGravity(PSTRUCT_GAME pstGame){
   unsigned long ulNow;
+
   if(pstGame == NULL) return -1;
   if(pstGame->bGameOver) return 1;
-
+  if(pstGame->bPaused) return 0;
   if(iGetTimeMs(&ulNow) != 0) return -1;
+  if(ulNow - pstGame->ulLastGravity < pstGame->ulGravityInterval) return 0;
 
-  if(ulNow - pstGame->ulLastGravity < pstGame->ulGravityInterval)return 0;
   pstGame->ulLastGravity = ulNow;
 
-  if(pstGame->bPaused) return 0;
-  
   return iStepDown(pstGame);
 }
 
 int iInitGravity(PSTRUCT_GAME pstGame){
-  unsigned long ulNow;
   if(pstGame == NULL) return -1;
 
-  if(iGetTimeMs(&ulNow) != 0) return -1;
+  if(iGetTimeMs(&pstGame->ulLastGravity) != 0) return -1;
 
   pstGame->ulGravityInterval = 500UL;
-  pstGame->ulLastGravity = ulNow;
+
   return 0;
 }
 
 int iStepDown(PSTRUCT_GAME pstGame){
   STRUCT_PIECE stWorkPiece;
   int iLines;
-  
+
   if(pstGame == NULL) return -1;
   if(pstGame->bGameOver) return 1;
   stWorkPiece = pstGame->stPiece;
-  
-  if(bMovePiece(&pstGame->stBoard, &pstGame->stPiece, 0, 1)){
+
+  if(bMovePiece(&pstGame->stBoard, &pstGame->stPiece, 0, 1)) {
     vErasePiece(&pstGame->stBoard, &stWorkPiece);
     vDrawPiece(&pstGame->stBoard, &pstGame->stPiece);
     return 0;
   }
- 
+
   vLockPiece(&pstGame->stBoard, &pstGame->stPiece);
+  iLines = iClearFullLines(&pstGame->stBoard);
+  if(iApplyClearedLines(pstGame, iLines) != 0) return -1;
 
-  if((iLines = iClearFullLines(&pstGame->stBoard)) > 0) vDrawBoard(&pstGame->stBoard);
-  iApplyClearedLines(pstGame, iLines);
-
+  if(iLines > 0) {
+    vDrawBoard(&pstGame->stBoard);
+    if(iDrawScore(pstGame) != 0) return -1;
+  }
   return iPromoteNext(pstGame);
 }
-
 
 int iPromoteNext(PSTRUCT_GAME pstGame){
   unsigned long ulNow;
@@ -217,25 +222,6 @@ int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY){
   return iInitPiece(pstPiece, rand() % PIECE_COUNT, iX, iY);
 }
 
-int bCanPlacePiece (const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
-  int iCol, iRow;
-  int iX, iY;
-  
-  if(pstPiece == NULL) return 0;
-  if(pstBoard == NULL) return 0;
-  if(!bIsPieceOnBoard(pstPiece)) return 0;
-
-  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
-    for(iCol = 0; iCol < PIECE_SIZE; iCol++){
-      if(pstPiece->iMatrix[iRow][iCol]){
-        iX = pstPiece->iX + iCol;
-        iY = pstPiece->iY + iRow;
-        if(pstBoard->aiMatrix[iY][iX]) return 0;
-      }
-    }
-
-  return 1;
-}
 
 int iGetPieceMaxX(const STRUCT_PIECE *pstPiece){
   int iCol;
@@ -307,84 +293,58 @@ int iHandleInput(PSTRUCT_GAME pstGame){
   if(pstGame == NULL) return -2;
   pstBoard = &pstGame->stBoard;
   pstPiece = &pstGame->stPiece;
-
-  if(pstPiece == NULL) return -2;
-  if(pstBoard == NULL) return -2;
   iKey = iReadKey();
+  
   if(iKey == -1) return 0;
   if(iKey == -2) return -2;
 
+  iKey = toupper((unsigned char)iKey);
+  if(iKey == KEY_QUIT) return -1;
+
+  if(iKey == KEY_PAUSE) {
+    if(pstGame->bPaused) {
+      if(iInitGravity(pstGame) != 0) return -2;
+      pstGame->bPaused = 0;
+      if(iDrawCentered(PANEL_TITLE, "TETRIS", 1)) return -2;
+    
+    }else{
+      pstGame->bPaused = 1;
+      if(iDrawCentered(PANEL_TITLE, "TETRIS - PAUSA", 1)) return -2;
+    }
+    return fflush(stdout) == EOF ? -2 : 0;
+  }
+  
+  if(pstGame->bPaused) return 0;
+  
   stPrevious = *pstPiece;
 
-  switch(toupper(iKey)) {
+  switch(iKey) {
     case KEY_LEFT:
-      if(!pstGame->bPaused)
-        bChanged = bMovePiece(pstBoard, pstPiece, -1, 0);
+      bChanged = bMovePiece(pstBoard, pstPiece, -1, 0);
       break;
-
     case KEY_RIGHT:
-      if(!pstGame->bPaused)
-        bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
+      bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
       break;
-
-    case KEY_DOWN:
-      if(!pstGame->bPaused){
-        iStep = iStepDown(pstGame);
-        if(iStep < 0) return -2;
-        return 0;
-      }
-      break;
-
     case KEY_ROTATE:
-      if(!pstGame->bPaused)
-        bChanged = bRotatePiece(pstBoard, pstPiece);
+      bChanged = bRotatePiece(pstBoard, pstPiece);
       break;
-
-    case KEY_PAUSE:
-      if(pstGame->bPaused){ 
-        pstGame->bPaused = 0;
-        if(iDrawTextCentered(TITLE, "TETRIS")) return -2;
-      }
-      else{
-        pstGame->bPaused = 1;
-        if(iDrawTextCentered(TITLE, "TETRIS-PAUSADO")) return -2;
-      }
-      break;
-
+    case KEY_DOWN:
+      iStep = iStepDown(pstGame);
+      return iStep < 0 ? -2 : 0;
     case KEY_DROP:
-      iStep = 0;
-      if(!pstGame->bPaused)
-       if(!(iStep = iHardDrop(pstGame)))
-        vDrawBoard(&pstGame->stBoard);
-
-      return iStep;
-      break;
-      
-    case KEY_QUIT:
-      return -1;
+      iStep = iHardDrop(pstGame);
+      return iStep < 0 ? -2 : 0;
     default:
       break;
   }
 
-  if(bChanged) {
+  if(bChanged){
     vErasePiece(pstBoard, &stPrevious);
     vDrawPiece(pstBoard ,pstPiece);
   }
   return 0;
 }
 
-int iInitNext(PSTRUCT_PIECE pstPiece, int iType, int iX, int iY){
-  if(pstPiece == NULL) return 1;
-  if(iType < 0 || iType > PIECE_COUNT - 1) return 1;
-
-  memcpy(pstPiece->iMatrix, gaiPieces[iType], sizeof(pstPiece->iMatrix));
-  pstPiece->iX = iX;
-  pstPiece->iY = iY;
-  pstPiece->iColor = gaiColors[iType];
-  pstPiece->eType = iType;
-
-  return 0;
-}
 
 void vErasePiece(const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
   int iX, iY;
@@ -519,6 +479,7 @@ void vDrawInterface(){
   if(iDrawTextCentered(TITLE, "TETRIS")) return;
 
   vDrawBox(NEXT);
+  vDrawBox(SCORE);
   if(iDrawLine(NEXT, "NEXT", 1)) return;
 
   vDrawBox(CONTROLS);

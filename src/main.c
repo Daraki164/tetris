@@ -7,9 +7,7 @@
 #include <tetris.h>
 #include <board.h>
 
-
-int main(void)
-{
+int main(void){
   STRUCT_GAME stGame = {0};
   STRUCT_TERMIOS stOriginal;
   int iInput, iGravity, iResult = 1;
@@ -20,13 +18,10 @@ int main(void)
   vClearScreen();
 
   if(iCreateInterface()) goto cleanup;
-  if(bInitScore(&stGame)) goto cleanup;
-  if(iDrawScore(&stGame)) goto cleanup;
-  if(bInitBoard(&stGame.stBoard)) goto cleanup;
+  if(iInitScore(&stGame)) goto cleanup;
+  if(iInitBoard(&stGame.stBoard)) goto cleanup;
   if(iGeneratePiece(&stGame.stPiece, 0, 0)) goto cleanup;
-
   vPositionSpawn(&stGame.stPiece);
-  
   if(!bCanPlacePiece(&stGame.stBoard, &stGame.stPiece)) goto cleanup;
   if(iGeneratePiece(&stGame.stNext, 0, 0)) goto cleanup;
   if(iInitKeyboard(&stOriginal)) goto cleanup;
@@ -36,16 +31,12 @@ int main(void)
   vDrawBoard(&stGame.stBoard);
   vDrawPiece(&stGame.stBoard, &stGame.stPiece);
   vDrawNext(&stGame.stNext);
-  fflush(stdout);
-
-  if(iInitGravity(&stGame) < 0) goto cleanup;
+  if(iDrawScore(&stGame)) goto cleanup;
+  if(iInitGravity(&stGame) != 0) goto cleanup;
 
   while(!stGame.bGameOver) {
     iInput = iHandleInput(&stGame);
-    if(iInput == -1) {
-      iResult = 0;
-      break;
-    }
+    if(iInput == -1) break;
     if(iInput == -2) goto cleanup;
     if(stGame.bGameOver) break;
 
@@ -53,6 +44,19 @@ int main(void)
     if(iGravity < 0) goto cleanup;
     if(iGravity == 1) break;
     usleep(10000);
+  }
+
+  if(stGame.bGameOver){
+    PSTRUCT_RECT pstRect = pstGetRect(PANEL_TITLE);
+    int iLastColor;
+
+    if(pstRect == NULL) goto cleanup;
+    
+    iLastColor = pstRect->iBGColor;
+    pstRect->iBGColor = COLOR_BG_RED;
+    if(iDrawCentered(PANEL_TITLE, "GAME OVER", 1)) goto cleanup;
+    if(fflush(stdout) == EOF) goto cleanup;
+    pstRect->iBGColor = iLastColor;
   }
   iResult = 0;
 
@@ -63,8 +67,6 @@ cleanup:
   vShowCursor(1);
   if(iResult)
     fprintf(stderr, "Falha na sessao interativa.\n");
-  else if(stGame.bGameOver)
-    printf("GAME OVER\n");
   fflush(stdout);
   vFreeRectList();
   return iResult;

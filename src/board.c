@@ -3,11 +3,31 @@
 #include <tetris.h>
 #include <board.h>
 
+int bCanPlacePiece (const STRUCT_BOARD *pstBoard, const STRUCT_PIECE *pstPiece){
+  int iCol, iRow;
+  int iX, iY;
+  
+  if(pstPiece == NULL) return 0;
+  if(pstBoard == NULL) return 0;
+  if(!bIsPieceOnBoard(pstPiece)) return 0;
+
+  for(iRow = 0; iRow < PIECE_SIZE; iRow++)
+    for(iCol = 0; iCol < PIECE_SIZE; iCol++){
+      if(pstPiece->iMatrix[iRow][iCol]){
+        iX = pstPiece->iX + iCol;
+        iY = pstPiece->iY + iRow;
+        if(pstBoard->aiMatrix[iY][iX]) return 0;
+      }
+    }
+
+  return 1;
+}
+
 int bIsLineFull(const STRUCT_BOARD *pstBoard, int iRow){
   int iCol;
 
   if(pstBoard == NULL) return 0;
-  if(iRow < 0 || iRow > BOARD_HEIGHT) return 0;
+  if(iRow < 0 || iRow >= BOARD_HEIGHT) return 0;
 
   for(iCol = 0; iCol < BOARD_WIDTH; iCol++)
     if(!pstBoard->aiMatrix[iRow][iCol]) return 0;
@@ -16,28 +36,31 @@ int bIsLineFull(const STRUCT_BOARD *pstBoard, int iRow){
 }
 
 int iClearFullLines(PSTRUCT_BOARD pstBoard){
-  int iCol, iRow;
+  int iRow, iCol;
+  int iiRow;
   int iLines = 0;
 
   if(pstBoard == NULL) return -1;
 
-  for(iRow = BOARD_HEIGHT; iRow > 0; iRow--){
-    if(!bIsLineFull(pstBoard, iRow)) continue;
-
-    for(iCol = 0; iCol < BOARD_WIDTH; iCol++){
-      pstBoard->aiMatrix[iRow][iCol] = 0;
-      pstBoard->aiColor[iRow][iCol] = 0;
+  iRow = BOARD_HEIGHT - 1;
+  while(iRow >= 0){
+    if(!bIsLineFull(pstBoard, iRow)){
+      iRow--;
+      continue;
     }
 
-    for(int iiRow = iRow - 1; iiRow > 0; iiRow--)
+    for(iiRow = iRow; iiRow > 0; iiRow--)
       for(iCol = 0; iCol < BOARD_WIDTH; iCol++){
-        pstBoard->aiMatrix[iiRow + 1][iCol] = pstBoard->aiMatrix[iiRow][iCol];
-        pstBoard->aiColor[iiRow + 1][iCol] = pstBoard->aiColor[iiRow][iCol];
+        pstBoard->aiMatrix[iiRow][iCol] = pstBoard->aiMatrix[iiRow - 1][iCol];
+        pstBoard->aiColor [iiRow][iCol] = pstBoard->aiColor [iiRow - 1][iCol];
       }
-    iLines++;
-    iRow++;
-  }
 
+    for(iCol = 0; iCol < BOARD_WIDTH; iCol++){
+      pstBoard->aiMatrix[0][iCol] = 0;
+      pstBoard->aiColor [0][iCol] = NO_COLOR;
+    }
+    iLines++;
+  }
   return iLines;
 }
 
@@ -103,7 +126,7 @@ void vDrawCell(const STRUCT_BOARD *pstBoard, int iX, int iY, int iColor){
   vFillArea(iTerminalX, iTerminalY, CELL_WIDTH, 1, iColor);
 }
 
-int bInitBoard(PSTRUCT_BOARD pstBoard){
+int iInitBoard(PSTRUCT_BOARD pstBoard){
   int iRow, iCol;
 
   if(pstBoard == NULL) return 1;
@@ -112,7 +135,9 @@ int bInitBoard(PSTRUCT_BOARD pstBoard){
   if(pstBoard->pstRect == NULL) return 1;
   
   for(iRow = 0; iRow < BOARD_HEIGHT; iRow++)
-    for(iCol = 0; iCol < BOARD_WIDTH; iCol++)
-      pstBoard->aiMatrix[iRow][iCol] = pstBoard->aiColor[iRow][iCol] = 0;
+    for(iCol = 0; iCol < BOARD_WIDTH; iCol++){
+      pstBoard->aiMatrix[iRow][iCol] = 0;
+      pstBoard->aiColor [iRow][iCol] = NO_COLOR;
+    }
   return 0;
 }

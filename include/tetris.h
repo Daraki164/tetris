@@ -42,7 +42,6 @@
   int iCreateInterface ();
   int iDrawTextCentered(int iType, const char *pszText);
   int iInitPiece       (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
-  int iInitNext        (PSTRUCT_PIECE pstPiece, int iType, int iX, int iY);
   int iHandleInput     (PSTRUCT_GAME pstGame);
 
   void vDrawInterface ();
@@ -60,7 +59,7 @@
   int iStepDown(PSTRUCT_GAME pstGame);
   int iPromoteNext(PSTRUCT_GAME pstGame);
   int iGeneratePiece(PSTRUCT_PIECE pstPiece, int iX, int iY);
-  int bInitScore(PSTRUCT_GAME pstGame);
+  int iInitScore(PSTRUCT_GAME pstGame);
 
   int iApplyClearedLines(PSTRUCT_GAME pstGame, int iLines);
   int iDrawScore(const STRUCT_GAME *pstGame);
