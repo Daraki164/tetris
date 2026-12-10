@@ -61,6 +61,21 @@ static const int gaiColors[PIECE_COUNT] = {
   COLOR_BG_GREEN, COLOR_BG_RED, COLOR_BG_BLUE, COLOR_BG_WHITE
 };
 
+int iHardDrop(PSTRUCT_GAME pstGame){
+  STRUCT_PIECE stWorkPiece;
+
+  if(pstGame == NULL) return -1;
+  if(pstGame->bGameOver) return 1;
+
+  stWorkPiece = pstGame->stPiece;
+  vErasePiece(&pstGame->stBoard ,&pstGame->stPiece);
+  while(bMovePiece(&pstGame->stBoard, &stWorkPiece, 0, 1));
+
+  pstGame->stPiece = stWorkPiece;
+  
+  return iStepDown(pstGame);
+}
+
 int iDrawScore(const STRUCT_GAME *pstGame){
   char szText[128];
 
@@ -131,8 +146,10 @@ int iHandleGravity(PSTRUCT_GAME pstGame){
   if(iGetTimeMs(&ulNow) != 0) return -1;
 
   if(ulNow - pstGame->ulLastGravity < pstGame->ulGravityInterval)return 0;
-
   pstGame->ulLastGravity = ulNow;
+
+  if(pstGame->bPaused) return 0;
+  
   return iStepDown(pstGame);
 }
 
@@ -301,19 +318,48 @@ int iHandleInput(PSTRUCT_GAME pstGame){
 
   switch(toupper(iKey)) {
     case KEY_LEFT:
-      bChanged = bMovePiece(pstBoard, pstPiece, -1, 0);
+      if(!pstGame->bPaused)
+        bChanged = bMovePiece(pstBoard, pstPiece, -1, 0);
       break;
+
     case KEY_RIGHT:
-      bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
+      if(!pstGame->bPaused)
+        bChanged = bMovePiece(pstBoard, pstPiece, 1, 0);
       break;
+
     case KEY_DOWN:
-      iStep = iStepDown(pstGame);
-      if(iStep < 0) return -2;
-      return 0;
+      if(!pstGame->bPaused){
+        iStep = iStepDown(pstGame);
+        if(iStep < 0) return -2;
+        return 0;
+      }
       break;
+
     case KEY_ROTATE:
-      bChanged = bRotatePiece(pstBoard, pstPiece);
+      if(!pstGame->bPaused)
+        bChanged = bRotatePiece(pstBoard, pstPiece);
       break;
+
+    case KEY_PAUSE:
+      if(pstGame->bPaused){ 
+        pstGame->bPaused = 0;
+        if(iDrawTextCentered(TITLE, "TETRIS")) return -2;
+      }
+      else{
+        pstGame->bPaused = 1;
+        if(iDrawTextCentered(TITLE, "TETRIS-PAUSADO")) return -2;
+      }
+      break;
+
+    case KEY_DROP:
+      iStep = 0;
+      if(!pstGame->bPaused)
+       if(!(iStep = iHardDrop(pstGame)))
+        vDrawBoard(&pstGame->stBoard);
+
+      return iStep;
+      break;
+      
     case KEY_QUIT:
       return -1;
     default:
@@ -482,6 +528,7 @@ void vDrawInterface(){
   if(iDrawLine(CONTROLS, "S: DESCER", 4))return;
   if(iDrawLine(CONTROLS, "P: PAUSAR", 5))return;
   if(iDrawLine(CONTROLS, "Q: SAIR", 6))return;
+  if(iDrawLine(CONTROLS, "ESPACO: QUEDA", 7))return;
 
   vDrawBox(BOARD);
 }
@@ -505,7 +552,7 @@ int iCreateInterface(){
   if(iCreateRect(SCORE, 25, 13, 20, 6, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
     return 1;
 
-  if(iCreateRect(CONTROLS, 25, 19, 20, 8, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
+  if(iCreateRect(CONTROLS, 25, 19, 20, 9, COLOR_BG_BLACK, COLOR_FG_YELLOW)) 
     return 1;
 
   return 0;

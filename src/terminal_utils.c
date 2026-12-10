@@ -134,6 +134,7 @@ int iDrawTextCentered(int iType, const char *pszText){
   for(ii = 0; ii < iWidth - iLeft - iLen; ii++) putchar(' ');
 
   printf("%s", ANSI_RESET);
+  fflush(stdout);
   return 0;
 }
 

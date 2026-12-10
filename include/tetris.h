@@ -22,6 +22,7 @@
     unsigned long ulScore;
     unsigned long ulLines;
     unsigned long ulLevel;
+    int bPaused;
   } STRUCT_GAME, *PSTRUCT_GAME;
 
   #define TITLE    1
@@ -35,6 +36,8 @@
   #define KEY_ROTATE 'W'
   #define KEY_DOWN   'S'
   #define KEY_QUIT   'Q'
+  #define KEY_PAUSE  'P'
+  #define KEY_DROP   ' '
 
   int iCreateInterface ();
   int iDrawTextCentered(int iType, const char *pszText);
@@ -61,4 +64,5 @@
 
   int iApplyClearedLines(PSTRUCT_GAME pstGame, int iLines);
   int iDrawScore(const STRUCT_GAME *pstGame);
+  int iHardDrop(PSTRUCT_GAME pstGame);
 #endif
